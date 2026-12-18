@@ -8,7 +8,7 @@
  * coordinates; mirroring (右对齐 / 竖排左右) and drawing are shared.
  */
 import { FONT_SANS, FONT_SERIF } from "./fonts.ts";
-import { packTitle } from "./text.ts";
+import { packTitle, VERTICAL_ROTATE } from "./text.ts";
 import { backingTone, crispShadow, deepTint, featherBox, solidBox } from "./backing.ts";
 import type { ClipLayer, NameplateStyle, Person, RenderConfig } from "./types.ts";
 
@@ -1083,6 +1083,13 @@ export function drawClassicPlate(
           if (ch === "、" || ch === "，") {
             // vertical punctuation sits in the upper-right of its own cell
             paintText(ctx, pal, ch, p.cx + m.T * 0.5, ty - m.T * 0.6, 0, pal.title, m.T, !!p.onBand);
+          } else if (VERTICAL_ROTATE.has(ch)) {
+            // 《》、括号、破折号等在竖排中顺时针转 90°（绕字格中心）
+            ctx.save();
+            ctx.translate(p.cx, ty + m.T / 2);
+            ctx.rotate(Math.PI / 2);
+            paintText(ctx, pal, ch, 0, -m.T / 2, 0, pal.title, m.T, !!p.onBand);
+            ctx.restore();
           } else if (ch !== " " && ch !== "\u3000") {
             paintText(ctx, pal, ch, p.cx, ty, 0, pal.title, m.T, !!p.onBand);
           }

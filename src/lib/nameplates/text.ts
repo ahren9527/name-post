@@ -109,3 +109,11 @@ export function migrateTitle(title: string, titleLines?: number): string {
   if (title.includes("\n") || !titleLines || titleLines <= 1) return title;
   return joinTitles(legacyPackTitle(title, titleLines).map((l) => l.replace(TRAILING_SEP, "")));
 }
+
+/**
+ * Characters that must turn 90° clockwise when set in a vertical column:
+ * book-title marks, brackets, dashes, tildes and ellipses (《》 → ︽︾, … → ︙).
+ * Rotating the horizontal glyph works with every font, unlike the U+FE3x
+ * presentation forms, which many web fonts lack.
+ */
+export const VERTICAL_ROTATE = new Set([..."《》〈〉「」『』（）()【】〔〕［］[]｛｝{}〖〗—―–-－~～…‥"]);

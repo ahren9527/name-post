@@ -11,7 +11,7 @@
  *  - legibility comes from the backing plate; text gets at most a soft
  *    drop shadow (or the legacy outline when the user explicitly asks).
  */
-import { packTitle } from "../text";
+import { packTitle, VERTICAL_ROTATE } from "../text";
 import {
   BASE_H,
   BASE_W,
@@ -3051,6 +3051,17 @@ function drawText(
           // vertical punctuation sits in the upper-right of its cell
           if (stroke) return;
           ctx.fillText(c, cx + t.size * 0.34, y - t.size * 0.52);
+          return;
+        }
+        if (VERTICAL_ROTATE.has(c)) {
+          // 《》、括号、破折号等在竖排中顺时针转 90°（绕字格中心）
+          const mid = t.size * 0.38;
+          ctx.save();
+          ctx.translate(cx, y - mid);
+          ctx.rotate(Math.PI / 2);
+          if (stroke) ctx.strokeText(c, 0, mid);
+          else ctx.fillText(c, 0, mid);
+          ctx.restore();
           return;
         }
         if (stroke) ctx.strokeText(c, cx, y);
