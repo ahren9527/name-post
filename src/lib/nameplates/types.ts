@@ -65,7 +65,11 @@ export type NameplateStyle =
   | "bronze"
   | "broadsheet"
   | "splitflap"
-  | "typewriter";
+  | "typewriter"
+  | "filmtitle"
+  | "timecode"
+  | "dossier"
+  | "filmedge";
 export type LayoutMode = "stack" | "sequence";
 export type Side = "left" | "right";
 export type Orient = "horizontal" | "vertical";
@@ -204,6 +208,10 @@ export const STYLE_META: Record<
   broadsheet: { label: "报纸铅字", caption: "米黄报纸条 · 铅字报头 · 复古双线" },
   splitflap: { label: "机场翻牌", caption: "机械翻页牌 · 逐字翻转 · 炭黑暖白" },
   typewriter: { label: "打字机光标", caption: "逐字打出 · 闪烁光标 · 极简纪实" },
+  filmtitle: { label: "电影片名", caption: "无底板 · 极宽宋距 · 极短细线" },
+  timecode: { label: "地点时间码", caption: "细竖线 · 等宽地点码 · 田野纪实" },
+  dossier: { label: "人物档案卡", caption: "淡细网格框 · 档案眉标 · 博物纪实" },
+  filmedge: { label: "胶片片边", caption: "35mm 齿孔线 · 帧号微标 · 低对比" },
 };
 
 export function isColumnStyle(orient: Orient) {
