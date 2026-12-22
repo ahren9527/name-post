@@ -3101,7 +3101,7 @@ function drawOrnament(
         const holesEnd = Math.max(yStart, yEnd - codeReserve);
         const curEnd = yStart + (yEnd - yStart) * drawP;
 
-        ctx.strokeStyle = css(c, 0.24);
+        ctx.strokeStyle = css(c, 0.42);
         ctx.lineWidth = 0.75;
         ctx.beginPath();
         ctx.moveTo(x0, yStart);
@@ -3110,7 +3110,7 @@ function drawOrnament(
         ctx.lineTo(x1, curEnd);
         ctx.stroke();
 
-        ctx.strokeStyle = css(c, 0.44);
+        ctx.strokeStyle = css(c, 0.66);
         ctx.lineWidth = 0.85;
         for (let y = yStart + 3; y + holeW <= Math.min(holesEnd, curEnd); y += pitch) {
           roundRectPath(ctx, { x: x0 + (rail - holeH) / 2, y, w: holeH, h: holeW }, 1.1);
@@ -3140,7 +3140,7 @@ function drawOrnament(
         const holesEnd = Math.max(xStart, xEnd - codeReserve);
         const curEnd = xStart + (xEnd - xStart) * drawP;
 
-        ctx.strokeStyle = css(c, 0.24);
+        ctx.strokeStyle = css(c, 0.42);
         ctx.lineWidth = 0.75;
         ctx.beginPath();
         ctx.moveTo(xStart, y0);
@@ -3149,7 +3149,7 @@ function drawOrnament(
         ctx.lineTo(curEnd, y1);
         ctx.stroke();
 
-        ctx.strokeStyle = css(c, 0.44);
+        ctx.strokeStyle = css(c, 0.66);
         ctx.lineWidth = 0.85;
         for (let x = xStart + 3; x + holeW <= Math.min(holesEnd, curEnd); x += pitch) {
           roundRectPath(ctx, { x, y: y0 + (rail - holeH) / 2, w: holeW, h: holeH }, 1.1);
