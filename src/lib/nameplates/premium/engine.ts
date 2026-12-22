@@ -3086,6 +3086,73 @@ function textProgress(t: TextItem, m: Motion) {
   return m.title(t.index);
 }
 
+/** One glyph of a vertical column at baseline y (center x), with the column's punctuation rules. */
+function vGlyph(ctx: CanvasRenderingContext2D, c: string, cx: number, y: number, size: number, stroke: boolean) {
+  const draw = (ch: string, x: number, yy: number) => (stroke ? ctx.strokeText(ch, x, yy) : ctx.fillText(ch, x, yy));
+  if (c === " ") return;
+  if (c === "·" || c === "・" || c === "•") {
+    if (!stroke) draw("·", cx, y - size * 0.05);
+  } else if (VPUNCT.has(c)) {
+    if (!stroke) draw(c, cx + size * 0.34, y - size * 0.52);
+  } else if (VERTICAL_ROTATE.has(c)) {
+    const mid = size * 0.38;
+    ctx.save();
+    ctx.translate(cx, y - mid);
+    ctx.rotate(Math.PI / 2);
+    draw(c, 0, mid);
+    ctx.restore();
+  } else {
+    draw(c, cx, y);
+  }
+}
+
+/** The 文字处理 effects (柔和投影 / 描边 / glow) for one text item. */
+function textFx(ctx: CanvasRenderingContext2D, t: TextItem, laid: Laid, pal: Pal, cfg: RenderConfig) {
+  const fx = cfg.textFx ?? "soft";
+  const sh = laid.spec.type.shadow;
+  const glow = laid.spec.type.glow;
+  const shadowTint = deepTint(pal.accent, 0.035);
+  // where the soft backing is off (衬底 无, or dropped because 底板 is as light
+  // as the type) the contact shadow alone carries legibility: firm it up
+  const scrimmed = (laid.vertical ? laid.spec.vertical.plate : laid.spec.plate).some((l) => l.kind === "scrim");
+  let boost = 1;
+  if (scrimmed && pal.backing !== "solid") {
+    const toneA =
+      pal.backing === "none" ? 0 : Math.min(1, backingTone(pal.band, pal.name, pal.accent, alphaOfCss(laid.spec.palette.band)).alpha);
+    boost = 1.15 + 0.25 * (1 - toneA);
+  }
+  /** Paint `draw` with the text effect: neon glow, or the crisp two-layer 柔和投影. */
+  const withFx = (draw: () => void) => {
+    if (glow && t.kind === "name" && fx !== "none") {
+      ctx.save();
+      ctx.shadowColor = css(resolveRGBA(glow, pal), 0.85);
+      ctx.shadowBlur = t.size * 0.32;
+      ctx.shadowOffsetY = 0;
+      draw();
+      ctx.restore();
+      return;
+    }
+    if (fx === "soft" && sh > 0) {
+      crispShadow(ctx, t.size, sh * boost, draw, shadowTint);
+      return;
+    }
+    draw();
+  };
+  const outline = (draw: (stroke: boolean) => void) => {
+    if (fx !== "outline") return;
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.shadowColor = "rgba(0,0,0,0.85)";
+    ctx.shadowBlur = Math.max(4, t.size * 0.08);
+    ctx.strokeStyle = "rgba(6,8,12,0.9)";
+    ctx.lineWidth = Math.max(2, t.size * 0.06);
+    draw(true);
+    ctx.restore();
+  };
+
+  return { withFx, outline };
+}
+
 function drawText(
   ctx: CanvasRenderingContext2D,
   t: TextItem,
@@ -3095,7 +3162,9 @@ function drawText(
   flip: boolean,
   cfg: RenderConfig,
 ) {
-  const p = textProgress(t, m);
+  let p = textProgress(t, m);
+  // 打字机：拼音/英文等姓名打完再淡入，不提前占位
+  if (!m.fadeOnly && !m.exiting && laid.spec.motion.text === "type" && t.kind === "en") p = clamp((p - 0.85) / 0.15);
   if (p <= 0.001) return;
   const W = laid.w;
   // un-mirrored screen x of the item
@@ -3122,6 +3191,23 @@ function drawText(
     const fill = paint(ctx, t.fill, pal, box.x, box.y, box.x + box.w * 0.4, box.y + box.h, t.alpha);
     const chars = [...t.text];
     const n = Math.max(1, chars.length);
+    const { withFx, outline } = textFx(ctx, t, laid, pal, cfg);
+    // flap cards follow the plate colour (底色) instead of a fixed charcoal
+    const bandRGB: RGBA = [...resolveRGBA("$band", pal).slice(0, 3), 1] as RGBA;
+    const lum = (0.2126 * bandRGB[0] + 0.7152 * bandRGB[1] + 0.0722 * bandRGB[2]) / 255;
+    const tone = (k: number): RGBA => (k >= 0 ? mix(bandRGB, WHITE, k) : mix(bandRGB, BLACK, -k));
+    const lift = lum < 0.5 ? 1 : -1;
+    const flapTop = [css(tone(lift * 0.12)), css(tone(lift * 0.07))];
+    const flapBot = [css(tone(lift * 0.04)), css(tone(-0.1))];
+    const nameRGB = resolveRGBA("$name", pal);
+    const hairTop = css(nameRGB, 0.16);
+    const hairBot = css(nameRGB, 0.12);
+    const pin = css(nameRGB, 0.28);
+    const glyph = (draw: (stroke: boolean) => void) => {
+      outline(draw);
+      ctx.fillStyle = fill;
+      withFx(() => draw(false));
+    };
 
     const drawFlapTile = (
       tx: number,
@@ -3129,7 +3215,7 @@ function drawText(
       tw: number,
       th: number,
       charP: number,
-      paintGlyph: () => void,
+      paintGlyph: (stroke: boolean) => void,
     ) => {
       const midY = ty + th / 2;
       const rad = Math.min(5, th * 0.08);
@@ -3143,16 +3229,15 @@ function drawText(
       ctx.rect(tx - 1, ty - 1, tw + 2, th / 2 + 1);
       ctx.clip();
       const gTop = ctx.createLinearGradient(tx, ty, tx, midY);
-      gTop.addColorStop(0, "#2B303B");
-      gTop.addColorStop(1, "#20242D");
+      gTop.addColorStop(0, flapTop[0]);
+      gTop.addColorStop(1, flapTop[1]);
       ctx.fillStyle = gTop;
       roundRectPath(ctx, { x: tx, y: ty, w: tw, h: th }, rad);
       ctx.fill();
-      ctx.strokeStyle = "rgba(245,242,236,0.16)";
+      ctx.strokeStyle = hairTop;
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.fillStyle = fill;
-      paintGlyph();
+      glyph(paintGlyph);
       ctx.restore();
 
       // Bottom half flips down around center hinge
@@ -3165,16 +3250,15 @@ function drawText(
         ctx.rect(tx - 1, midY, tw + 2, th / 2 + 1);
         ctx.clip();
         const gBot = ctx.createLinearGradient(tx, midY, tx, ty + th);
-        gBot.addColorStop(0, "#1D212A");
-        gBot.addColorStop(1, "#14171E");
+        gBot.addColorStop(0, flapBot[0]);
+        gBot.addColorStop(1, flapBot[1]);
         ctx.fillStyle = gBot;
         roundRectPath(ctx, { x: tx, y: ty, w: tw, h: th }, rad);
         ctx.fill();
-        ctx.strokeStyle = "rgba(245,242,236,0.12)";
+        ctx.strokeStyle = hairBot;
         ctx.lineWidth = 1;
         ctx.stroke();
-        ctx.fillStyle = fill;
-        paintGlyph();
+        glyph(paintGlyph);
         // subtle darkening while mid-flip
         if (flipT < 0.99) {
           ctx.fillStyle = `rgba(0,0,0,${((1 - flipT) * 0.45).toFixed(3)})`;
@@ -3186,9 +3270,9 @@ function drawText(
       // Mechanical center split line + side hinge pins
       ctx.save();
       ctx.globalAlpha *= topAlpha;
-      ctx.fillStyle = "#090B0E";
+      ctx.fillStyle = css(tone(-0.6));
       ctx.fillRect(tx, midY - 0.9, tw, 1.8);
-      ctx.fillStyle = "rgba(245,242,236,0.28)";
+      ctx.fillStyle = pin;
       ctx.fillRect(tx + 2, midY - 2.2, 2.2, 4.4);
       ctx.fillRect(tx + tw - 4.2, midY - 2.2, 2.2, 4.4);
       ctx.restore();
@@ -3212,8 +3296,9 @@ function drawText(
         if (ch !== " ") {
           const tx = cx - padX;
           const tw = cw + padX * 2;
-          drawFlapTile(tx, ty, tw, th, charProg(i), () => {
-            ctx.fillText(ch, cx, t.y);
+          drawFlapTile(tx, ty, tw, th, charProg(i), (st) => {
+            if (st) ctx.strokeText(ch, cx, t.y);
+            else ctx.fillText(ch, cx, t.y);
           });
         }
         cx += cw + t.track;
@@ -3229,22 +3314,7 @@ function drawText(
         const y = t.y + tops[i] + t.size * 0.88;
         if (c === " ") return;
         const tileTop = t.y + tops[i] + (t.size - th) * 0.5;
-        drawFlapTile(colCx - tw / 2, tileTop, tw, th, charProg(i), () => {
-          if (c === "·" || c === "・" || c === "•") {
-            ctx.fillText("·", colCx, y - t.size * 0.05);
-          } else if (VPUNCT.has(c)) {
-            ctx.fillText(c, colCx + t.size * 0.34, y - t.size * 0.52);
-          } else if (VERTICAL_ROTATE.has(c)) {
-            const mid = t.size * 0.38;
-            ctx.save();
-            ctx.translate(colCx, y - mid);
-            ctx.rotate(Math.PI / 2);
-            ctx.fillText(c, 0, mid);
-            ctx.restore();
-          } else {
-            ctx.fillText(c, colCx, y);
-          }
-        });
+        drawFlapTile(colCx - tw / 2, tileTop, tw, th, charProg(i), (st) => vGlyph(ctx, c, colCx, y, t.size, st));
       });
     }
     ctx.restore();
@@ -3259,6 +3329,7 @@ function drawText(
     ctx.textAlign = "left";
     const fill = paint(ctx, t.fill, pal, box.x, box.y, box.x + box.w * 0.4, box.y + box.h, t.alpha);
     ctx.fillStyle = fill;
+    const { withFx, outline } = textFx(ctx, t, laid, pal, cfg);
     const chars = [...t.text];
     const typing = !m.exiting && !m.fadeOnly && p < 0.999;
     const count =
@@ -3279,7 +3350,9 @@ function drawText(
 
     if (t.mode === "h") {
       const shownStr = shown.join("");
-      fillTracked(ctx, shownStr, sx, t.y, t.track);
+      outline((st) => fillTracked(ctx, shownStr, sx, t.y, t.track, st));
+      ctx.fillStyle = fill;
+      withFx(() => fillTracked(ctx, shownStr, sx, t.y, t.track));
       if (showCaret) {
         let caretX = sx;
         for (const ch of shown) caretX += ctx.measureText(ch).width + t.track;
@@ -3294,23 +3367,11 @@ function drawText(
       const tops = columnTops(chars, adv);
       const colCx = box.x + box.w / 2;
       ctx.textAlign = "center";
-      shown.forEach((c, i) => {
-        const y = t.y + tops[i] + t.size * 0.88;
-        if (c === "·" || c === "・" || c === "•") {
-          ctx.fillText("·", colCx, y - t.size * 0.05);
-        } else if (VPUNCT.has(c)) {
-          ctx.fillText(c, colCx + t.size * 0.34, y - t.size * 0.52);
-        } else if (VERTICAL_ROTATE.has(c)) {
-          const mid = t.size * 0.38;
-          ctx.save();
-          ctx.translate(colCx, y - mid);
-          ctx.rotate(Math.PI / 2);
-          ctx.fillText(c, 0, mid);
-          ctx.restore();
-        } else {
-          ctx.fillText(c, colCx, y);
-        }
-      });
+      const col = (st: boolean) =>
+        shown.forEach((c, i) => vGlyph(ctx, c, colCx, t.y + tops[i] + t.size * 0.88, t.size, st));
+      outline(col);
+      ctx.fillStyle = fill;
+      withFx(() => col(false));
       if (showCaret) {
         const caretY =
           count > 0 ? t.y + tops[count - 1] + t.size + Math.min(8, adv * 0.1) : t.y + 2;
@@ -3366,47 +3427,7 @@ function drawText(
   const fill = paint(ctx, t.fill, pal, box.x, box.y, box.x + box.w * 0.4, box.y + box.h, t.alpha);
   ctx.fillStyle = fill;
 
-  const fx = cfg.textFx ?? "soft";
-  const sh = laid.spec.type.shadow;
-  const glow = laid.spec.type.glow;
-  const shadowTint = deepTint(pal.accent, 0.035);
-  // where the soft backing is off (衬底 无, or dropped because 底板 is as light
-  // as the type) the contact shadow alone carries legibility: firm it up
-  const scrimmed = (laid.vertical ? laid.spec.vertical.plate : laid.spec.plate).some((l) => l.kind === "scrim");
-  let boost = 1;
-  if (scrimmed && pal.backing !== "solid") {
-    const toneA =
-      pal.backing === "none" ? 0 : Math.min(1, backingTone(pal.band, pal.name, pal.accent, alphaOfCss(laid.spec.palette.band)).alpha);
-    boost = 1.15 + 0.25 * (1 - toneA);
-  }
-  /** Paint `draw` with the text effect: neon glow, or the crisp two-layer 柔和投影. */
-  const withFx = (draw: () => void) => {
-    if (glow && t.kind === "name" && fx !== "none") {
-      ctx.save();
-      ctx.shadowColor = css(resolveRGBA(glow, pal), 0.85);
-      ctx.shadowBlur = t.size * 0.32;
-      ctx.shadowOffsetY = 0;
-      draw();
-      ctx.restore();
-      return;
-    }
-    if (fx === "soft" && sh > 0) {
-      crispShadow(ctx, t.size, sh * boost, draw, shadowTint);
-      return;
-    }
-    draw();
-  };
-  const outline = (draw: (stroke: boolean) => void) => {
-    if (fx !== "outline") return;
-    ctx.save();
-    ctx.lineJoin = "round";
-    ctx.shadowColor = "rgba(0,0,0,0.85)";
-    ctx.shadowBlur = Math.max(4, t.size * 0.08);
-    ctx.strokeStyle = "rgba(6,8,12,0.9)";
-    ctx.lineWidth = Math.max(2, t.size * 0.06);
-    draw(true);
-    ctx.restore();
-  };
+  const { withFx, outline } = textFx(ctx, t, laid, pal, cfg);
 
   if (t.mode === "h") {
     outline((st) => fillTracked(ctx, t.text, sx + dsx, t.y, track, st));
