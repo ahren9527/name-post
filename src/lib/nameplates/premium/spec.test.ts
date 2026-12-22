@@ -4,9 +4,9 @@ import { legacyPackTitle, migrateTitle, packTitle } from "../text.ts";
 import { DEFAULT_CONFIG, STYLE_META, normalizeFamily } from "../types.ts";
 import { PREMIUM_IDS, TEMPLATES, TEMPLATE_BY_ID, TEMPLATE_CATEGORIES, isPremiumId, supportsVertical } from "./spec.ts";
 
-test("ships the 40 flagship templates with unique ids and metadata", () => {
-  assert.equal(TEMPLATES.length, 40);
-  assert.equal(new Set(PREMIUM_IDS).size, 40);
+test("ships the 44 flagship templates with unique ids and metadata", () => {
+  assert.equal(TEMPLATES.length, 44);
+  assert.equal(new Set(PREMIUM_IDS).size, 44);
   for (const t of TEMPLATES) {
     assert.ok(STYLE_META[t.id], `STYLE_META missing ${t.id}`);
     assert.equal(TEMPLATE_BY_ID[t.id], t);
@@ -20,7 +20,7 @@ test("ships the 40 flagship templates with unique ids and metadata", () => {
 });
 
 test("templates that print the tag field say so in the inspector", () => {
-  for (const id of ["sport", "newsduo", "bizblue", "variety", "finance", "lecture", "capsule", "comic", "serial", "bronze", "broadsheet", "splitflap", "typewriter"] as const) {
+  for (const id of ["sport", "newsduo", "bizblue", "variety", "finance", "lecture", "capsule", "comic", "serial", "bronze", "broadsheet", "splitflap", "typewriter", "filmtitle", "timecode", "dossier", "filmedge"] as const) {
     assert.ok(TEMPLATE_BY_ID[id].tagHint, id);
   }
 });
@@ -84,4 +84,26 @@ test("the v4 set ships bronze, broadsheet, splitflap, and typewriter with new or
   for (const k of ["cloudthunder", "doublerule"]) assert.ok(kinds.has(k as never), k);
   const textMotions = new Set(TEMPLATES.map((t) => t.motion.text));
   for (const m of ["flip", "type"]) assert.ok(textMotions.has(m as never), m);
+});
+
+test("the v5 documentary set obeys restrained documentary rules", () => {
+  const v5 = ["filmtitle", "timecode", "dossier", "filmedge"] as const;
+  for (const id of v5) {
+    assert.ok(isPremiumId(id), id);
+    const t = TEMPLATE_BY_ID[id];
+    assert.ok(t.vertical, `${id}: vertical spec`);
+    assert.equal(t.palette.name.toUpperCase(), "#F5F2EC", `${id}: warm white name`);
+    assert.equal(t.palette.title.toUpperCase(), "#F5F2EC", `${id}: warm white title`);
+    assert.ok(t.type.name <= 52, `${id}: smaller documentary name size`);
+    assert.equal(t.motion.sweep, "none", `${id}: no sweep`);
+    assert.equal(t.motion.sweepDefault, false, `${id}: sweep off`);
+    assert.equal(t.motion.quiet, true, `${id}: quiet documentary pacing`);
+    assert.ok(t.plate.every((l) => l.kind === "scrim"), `${id}: scrim-only plate`);
+    assert.ok(t.vertical.plate.every((l) => l.kind === "scrim"), `${id}: vertical scrim-only plate`);
+    assert.notEqual(t.layout.en, "none", `${id}: supports en`);
+    assert.ok(t.layout.tag && t.layout.tag !== "none", `${id}: supports tag`);
+    assert.ok(t.tagHint, `${id}: tagHint`);
+  }
+  const kinds = new Set(TEMPLATES.flatMap((t) => [...t.plate.map((l) => l.kind), ...t.ornaments.map((o) => o.kind)]));
+  for (const k of ["shortrule", "vline", "archive", "sprockets"]) assert.ok(kinds.has(k as never), k);
 });

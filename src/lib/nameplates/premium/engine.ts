@@ -1329,19 +1329,23 @@ function motionOf(index: number, time: number, cfg: RenderConfig, spec: Template
   const fadeCh = (start: number, dur: number) => easeCubic(clamp((local - start) / Math.max(dur, 0.01)));
   const pick = fadeOnly ? fadeCh : ch;
 
-  const plate = pick(0, inD * 0.72) * exitAt(2);
-  const orn = pick(inD * 0.16, inD * 0.66) * exitAt(1.5);
-  const nameStart = inD * 0.2;
-  const name = pick(nameStart, inD * 0.6) * exitAt(1);
-  const en = pick(nameStart + 0.08, inD * 0.6) * exitAt(0.5);
-  const tStart = nameStart + 0.1;
-  const title = (i: number) => pick(tStart + i * 0.05, inD * 0.6) * exitAt(0);
-  const tag = pick(inD * 0.1, inD * 0.6) * exitAt(1);
+  const quiet = !!spec.motion.quiet;
+  const effInD = quiet ? Math.max(inD, 1.2) : inD;
+  const qExit = exitLocal <= 0 ? 1 : 1 - easeInCubic(clamp(exitLocal / outD));
+  const plate = quiet ? pick(0, effInD * 0.65) * qExit : pick(0, inD * 0.72) * exitAt(2);
+  const orn = quiet ? pick(effInD * 0.08, effInD * 0.68) * qExit : pick(inD * 0.16, inD * 0.66) * exitAt(1.5);
+  const nameStart = quiet ? effInD * 0.14 : inD * 0.2;
+  const name = quiet ? pick(nameStart, effInD * 0.56) * qExit : pick(nameStart, inD * 0.6) * exitAt(1);
+  const en = quiet ? pick(nameStart + effInD * 0.16, effInD * 0.52) * qExit : pick(nameStart + 0.08, inD * 0.6) * exitAt(0.5);
+  const tStart = quiet ? nameStart + effInD * 0.22 : nameStart + 0.1;
+  const title = (i: number) =>
+    quiet ? pick(tStart + i * 0.08, effInD * 0.52) * qExit : pick(tStart + i * 0.05, inD * 0.6) * exitAt(0);
+  const tag = quiet ? pick(nameStart + effInD * 0.28, effInD * 0.5) * qExit : pick(inD * 0.1, inD * 0.6) * exitAt(1);
   const d = driftOf(cfg);
-  const enterP = easeCubic(clamp(local / inD));
+  const enterP = easeCubic(clamp(local / effInD));
   const exitP = exitLocal > 0 ? easeInCubic(clamp(exitLocal / outD)) : 0;
-  const dx = fadeOnly ? 0 : d.x * (1 - enterP) + d.x * 0.4 * exitP;
-  const dy = fadeOnly ? 0 : d.y * (1 - enterP) + d.y * 0.4 * exitP;
+  const dx = fadeOnly ? 0 : d.x * (1 - enterP) + (quiet ? 0 : d.x * 0.4 * exitP);
+  const dy = fadeOnly ? 0 : d.y * (1 - enterP) + (quiet ? 0 : d.y * 0.4 * exitP);
   const scale = cfg.animIn === "scale" ? 0.94 + 0.06 * easeCubic(clamp(local / inD)) : 1;
 
   let sweep = -1;
@@ -2950,6 +2954,223 @@ function drawOrnament(
       }
       break;
     }
+    case "shortrule": {
+      // Very short restrained hairline between name and title (电影片名)
+      const N = laid.texts.find((t) => t.kind === "name")?.size ?? laid.spec.type.name;
+      const drawP = m.exiting && laid.spec.motion.quiet ? 1 : p;
+      if (m.exiting && laid.spec.motion.quiet) ctx.globalAlpha *= p;
+      else ctx.globalAlpha *= clamp(p * 1.35);
+      const len = o.length * N * drawP;
+      if (laid.vertical) {
+        if (laid.ruleX == null) break;
+        const x = laid.ruleX;
+        const y0 = laid.spanY0 ?? laid.h * 0.12;
+        ctx.fillStyle = paint(ctx, o.color, pal, x, y0, x, y0 + Math.max(1, len), 0.82);
+        ctx.fillRect(x - o.width / 2, y0, o.width, len);
+      } else {
+        const y = laid.ruleY ?? H / 2;
+        const x0 = laid.nameX0;
+        ctx.fillStyle = paint(ctx, o.color, pal, x0, y, x0 + Math.max(1, len), y, 0.82);
+        ctx.fillRect(x0, y - o.width / 2, len, o.width);
+      }
+      break;
+    }
+    case "vline": {
+      // Fine vertical line on outer edge drawing smoothly top -> bottom (地点时间码)
+      const ins = o.inset ?? 4;
+      const drawP = m.exiting && laid.spec.motion.quiet ? 1 : p;
+      if (m.exiting && laid.spec.motion.quiet) ctx.globalAlpha *= p;
+      else ctx.globalAlpha *= clamp(p * 1.4);
+      const fullH = Math.max(0, H - ins * 2);
+      const len = fullH * drawP;
+      const g = ctx.createLinearGradient(0, ins, 0, ins + Math.max(1, len));
+      const c = resolveRGBA(o.color, pal);
+      g.addColorStop(0, css(c, 0.9));
+      g.addColorStop(0.85, css(c, 0.72));
+      g.addColorStop(1, css(c, 0.28));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, ins, o.width, len);
+      break;
+    }
+    case "archive": {
+      // Faint museum/archival fine-line grid frame with micro header labels (人物档案卡)
+      const c = resolveRGBA(o.color, pal);
+      const bandC = resolveRGBA("$band", pal);
+      const drawP = m.exiting && laid.spec.motion.quiet ? 1 : p;
+      ctx.globalAlpha *= clamp(p * 1.25);
+      const ins = 0.5;
+      const fw = Math.max(0, W - ins * 2);
+      const fh = Math.max(0, H - ins * 2);
+      const headerH = Math.min(22, Math.max(18, H * 0.12));
+
+      // Ultra-faint archival wash following $band (almost invisible; drops when backing is none)
+      if (pal.backing !== "none") {
+        ctx.fillStyle = css(bandC, 0.14);
+        ctx.fillRect(ins, ins, fw, fh);
+      }
+
+      // Outer hairline frame
+      ctx.strokeStyle = css(c, 0.36);
+      ctx.lineWidth = o.width;
+      const per = 2 * (fw + fh);
+      ctx.setLineDash([per * drawP, per]);
+      ctx.strokeRect(ins, ins, fw, fh);
+      ctx.setLineDash([]);
+
+      // Header separator hairline + subtle archival grid line
+      ctx.strokeStyle = css(c, 0.22);
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(ins, headerH);
+      ctx.lineTo(ins + fw * drawP, headerH);
+      if (laid.vertical && laid.ruleX != null) {
+        ctx.moveTo(laid.ruleX, headerH);
+        ctx.lineTo(laid.ruleX, headerH + (fh - headerH) * drawP);
+      } else {
+        const gridX = Math.max(ins + 24, W - Math.max(44, W * 0.16));
+        ctx.moveTo(gridX, ins);
+        ctx.lineTo(gridX, ins + headerH * drawP);
+      }
+      ctx.stroke();
+
+      // Tiny corner registration ticks
+      const tk = 6;
+      ctx.strokeStyle = css(c, 0.72);
+      ctx.lineWidth = Math.max(1, o.width);
+      ctx.beginPath();
+      ctx.moveTo(ins, ins + tk);
+      ctx.lineTo(ins, ins);
+      ctx.lineTo(ins + tk, ins);
+      ctx.moveTo(W - ins - tk, ins);
+      ctx.lineTo(W - ins, ins);
+      ctx.lineTo(W - ins, ins + tk);
+      ctx.moveTo(ins, H - ins - tk);
+      ctx.lineTo(ins, H - ins);
+      ctx.lineTo(ins + tk, H - ins);
+      ctx.moveTo(W - ins - tk, H - ins);
+      ctx.lineTo(W - ins, H - ins);
+      ctx.lineTo(W - ins, H - ins - tk);
+      ctx.stroke();
+
+      // Micro header labels: left "人物 SUBJECT", right archive code (un-flipped when right-aligned)
+      const labelAlpha = clamp((drawP - 0.25) / 0.75);
+      if (labelAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha *= labelAlpha;
+        ctx.font = font(500, 9.5, EN_FONTS.mono);
+        ctx.fillStyle = css(c, 0.8);
+        ctx.textBaseline = "middle";
+        const ty = ins + headerH * 0.52;
+        if (o.label) {
+          ctx.save();
+          ctx.translate(ins + 8, ty);
+          if (flip) ctx.scale(-1, 1);
+          ctx.textAlign = flip ? "right" : "left";
+          ctx.fillText(o.label, 0, 0);
+          ctx.restore();
+        }
+        if (o.code) {
+          ctx.save();
+          ctx.translate(W - ins - 8, ty);
+          if (flip) ctx.scale(-1, 1);
+          ctx.textAlign = flip ? "left" : "right";
+          ctx.fillText(o.code, 0, 0);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+      break;
+    }
+    case "sprockets": {
+      // Low-contrast 35mm film sprocket perforation rail with micro frame code (胶片片边)
+      const c = resolveRGBA(o.color, pal);
+      const drawP = m.exiting && laid.spec.motion.quiet ? 1 : p;
+      ctx.globalAlpha *= clamp(p * 1.25);
+      const rail = 11;
+      const holeW = 6.5;
+      const holeH = 4.2;
+      const pitch = 17;
+
+      if (laid.vertical) {
+        // Vertical sprocket strip along outer edge (x = 2..13)
+        const x0 = 2;
+        const x1 = x0 + rail;
+        const yStart = 6;
+        const yEnd = Math.max(yStart + 20, H - 6);
+        const codeReserve = o.frameCode ? 34 : 0;
+        const holesEnd = Math.max(yStart, yEnd - codeReserve);
+        const curEnd = yStart + (yEnd - yStart) * drawP;
+
+        ctx.strokeStyle = css(c, 0.42);
+        ctx.lineWidth = 0.75;
+        ctx.beginPath();
+        ctx.moveTo(x0, yStart);
+        ctx.lineTo(x0, curEnd);
+        ctx.moveTo(x1, yStart);
+        ctx.lineTo(x1, curEnd);
+        ctx.stroke();
+
+        ctx.strokeStyle = css(c, 0.66);
+        ctx.lineWidth = 0.85;
+        for (let y = yStart + 3; y + holeW <= Math.min(holesEnd, curEnd); y += pitch) {
+          roundRectPath(ctx, { x: x0 + (rail - holeH) / 2, y, w: holeH, h: holeW }, 1.1);
+          ctx.stroke();
+        }
+
+        if (o.frameCode && drawP > 0.45) {
+          ctx.save();
+          ctx.globalAlpha *= clamp((drawP - 0.45) / 0.55);
+          ctx.translate(x0 + rail / 2, yEnd - 4);
+          if (flip) ctx.scale(-1, 1);
+          ctx.rotate(-Math.PI / 2);
+          ctx.font = font(500, 9, EN_FONTS.mono);
+          ctx.fillStyle = css(c, 0.62);
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(o.frameCode, 0, 0);
+          ctx.restore();
+        }
+      } else {
+        // Horizontal sprocket strip above name (y = 2..13)
+        const y0 = 2;
+        const y1 = y0 + rail;
+        const xStart = Math.max(2, laid.textX0);
+        const xEnd = Math.max(xStart + 40, W - 4);
+        const codeReserve = o.frameCode ? 76 : 0;
+        const holesEnd = Math.max(xStart, xEnd - codeReserve);
+        const curEnd = xStart + (xEnd - xStart) * drawP;
+
+        ctx.strokeStyle = css(c, 0.42);
+        ctx.lineWidth = 0.75;
+        ctx.beginPath();
+        ctx.moveTo(xStart, y0);
+        ctx.lineTo(curEnd, y0);
+        ctx.moveTo(xStart, y1);
+        ctx.lineTo(curEnd, y1);
+        ctx.stroke();
+
+        ctx.strokeStyle = css(c, 0.66);
+        ctx.lineWidth = 0.85;
+        for (let x = xStart + 3; x + holeW <= Math.min(holesEnd, curEnd); x += pitch) {
+          roundRectPath(ctx, { x, y: y0 + (rail - holeH) / 2, w: holeW, h: holeH }, 1.1);
+          ctx.stroke();
+        }
+
+        if (o.frameCode && drawP > 0.45) {
+          ctx.save();
+          ctx.globalAlpha *= clamp((drawP - 0.45) / 0.55);
+          ctx.translate(xEnd - 2, y0 + rail * 0.52);
+          if (flip) ctx.scale(-1, 1);
+          ctx.font = font(500, 9.2, EN_FONTS.mono);
+          ctx.fillStyle = css(c, 0.62);
+          ctx.textAlign = flip ? "left" : "right";
+          ctx.textBaseline = "middle";
+          ctx.fillText(o.frameCode, 0, 0);
+          ctx.restore();
+        }
+      }
+      break;
+    }
     case "flow": {
       const c = resolveRGBA(o.color, pal);
       const cut = laid.spec.plate.find((l) => l.kind === "chamfer");
@@ -3386,8 +3607,12 @@ function drawText(
   }
 
   ctx.save();
+  const quietExit = m.exiting && !!laid.spec.motion.quiet;
   if (p < 0.999) {
-    if (kind === "rise") {
+    if (quietExit) {
+      // documentary quiet exit: pure fade out, zero drift or shift
+      ctx.globalAlpha *= p;
+    } else if (kind === "rise") {
       ctx.beginPath();
       ctx.rect(box.x - 20, box.y - t.size * 0.25, box.w + 40, box.h + t.size * 0.45);
       ctx.clip();
@@ -3409,12 +3634,12 @@ function drawText(
       ctx.globalAlpha *= clamp(p * 1.2);
     } else {
       ctx.globalAlpha *= p;
-      ctx.translate((flip ? 1 : -1) * (1 - p) * 10, 0);
+      ctx.translate((flip ? 1 : -1) * (1 - p) * (laid.spec.motion.quiet ? 5 : 10), 0);
     }
   }
   let track = t.track;
   let dsx = 0;
-  if (kind === "drift" && p < 0.999 && (t.mode === "h" || t.mode === "center")) {
+  if (!quietExit && kind === "drift" && p < 0.999 && (t.mode === "h" || t.mode === "center")) {
     const extra = (1 - p) * t.size * 0.16;
     const n = [...t.text].length;
     track += extra;
@@ -3442,33 +3667,7 @@ function drawText(
     const chars = [...t.text];
     const tops = columnTops(chars, adv);
     const run = (stroke: boolean) =>
-      chars.forEach((c, i) => {
-        const y = t.y + tops[i] + t.size * 0.88;
-        if (c === "·" || c === "・" || c === "•") {
-          if (stroke) return;
-          ctx.fillText("·", cx, y - t.size * 0.05);
-          return;
-        }
-        if (VPUNCT.has(c)) {
-          // vertical punctuation sits in the upper-right of its cell
-          if (stroke) return;
-          ctx.fillText(c, cx + t.size * 0.34, y - t.size * 0.52);
-          return;
-        }
-        if (VERTICAL_ROTATE.has(c)) {
-          // 《》、括号、破折号等在竖排中顺时针转 90°（绕字格中心）
-          const mid = t.size * 0.38;
-          ctx.save();
-          ctx.translate(cx, y - mid);
-          ctx.rotate(Math.PI / 2);
-          if (stroke) ctx.strokeText(c, 0, mid);
-          else ctx.fillText(c, 0, mid);
-          ctx.restore();
-          return;
-        }
-        if (stroke) ctx.strokeText(c, cx, y);
-        else ctx.fillText(c, cx, y);
-      });
+      chars.forEach((c, i) => vGlyph(ctx, c, cx, t.y + tops[i] + t.size * 0.88, t.size, stroke));
     outline(run);
     withFx(() => run(false));
   } else {

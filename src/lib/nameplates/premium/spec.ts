@@ -57,6 +57,10 @@ export type PremiumStyle = Extract<
   | "broadsheet"
   | "splitflap"
   | "typewriter"
+  | "filmtitle"
+  | "timecode"
+  | "dossier"
+  | "filmedge"
 >;
 
 /** Gallery sub-category inside the 旗舰 tab. */
@@ -174,7 +178,15 @@ export type Ornament =
   /** Bronze-vessel cloud-thunder motif along the edges, expanding from center outward (青铜礼器). */
   | { kind: "cloudthunder"; color: ColorRef; size: number; inset?: number }
   /** Classic broadsheet thick+thin double rule (报纸铅字). */
-  | { kind: "doublerule"; at: "top" | "bottom" | "between" | "outer" | "inner"; color: ColorRef; thick: number; thin: number; gap: number; inset?: number };
+  | { kind: "doublerule"; at: "top" | "bottom" | "between" | "outer" | "inner"; color: ColorRef; thick: number; thin: number; gap: number; inset?: number }
+  /** Very short restrained hairline between name and title (电影片名). */
+  | { kind: "shortrule"; color: ColorRef; width: number; length: number }
+  /** Fine outer vertical line that draws smoothly from top to bottom (地点时间码). */
+  | { kind: "vline"; color: ColorRef; width: number; inset?: number }
+  /** Faint museum/archival fine-line grid frame with micro header labels (人物档案卡). */
+  | { kind: "archive"; color: ColorRef; width: number; label?: string; code?: string }
+  /** Low-contrast 35mm film sprocket perforation rail with micro frame code (胶片片边). */
+  | { kind: "sprockets"; color: ColorRef; frameCode?: string };
 
 export type EnFont = "sans" | "serif" | "cond" | "script" | "mono";
 
@@ -249,6 +261,8 @@ export interface MotionSpec {
   sweep: "plate" | "text" | "none";
   /** default on/off of the sweep for this template */
   sweepDefault: boolean;
+  /** Documentary quiet pacing: 1.2s slow enter (name first, title after) and fade-only exit. */
+  quiet?: boolean;
 }
 
 /**
@@ -1958,6 +1972,165 @@ export const TEMPLATES: TemplateSpec[] = [
         { kind: "rule", at: "outer", color: "$accent", width: 3, span: "plate" },
         { kind: "rule", at: "between", color: "rgba(245,242,236,0.18)", width: 1, span: "text" },
       ],
+    },
+  },
+  {
+    id: "filmtitle",
+    category: "ceremony",
+    label: "电影片名",
+    caption: "无底板 · 极宽宋距 · 极短细线",
+    tagHint: { label: "章节 / 机构", placeholder: "第一幕 · 归途" },
+    palette: { name: "#F5F2EC", title: "#F5F2EC", accent: "#C4B9A5", band: "rgba(8,10,12,0.45)" },
+    fonts: { name: "serif", title: "serif" },
+    type: {
+      ...baseType,
+      name: 50,
+      title: 21,
+      en: 12,
+      nameWeight: 500,
+      titleWeight: 400,
+      nameTracking: 0.5,
+      titleTracking: 0.22,
+      enTracking: 0.42,
+      enFont: "serif",
+      enWeight: 400,
+      enFill: "$accent",
+      tagFill: "$accent",
+      titleAlpha: 0.9,
+      shadow: 0.68,
+    },
+    layout: { kind: "stack", padX: 0.12, padY: 0.18, gap: 0.66, tail: 0, en: "below", tag: "above", titleLineHeight: 1.62 },
+    plate: [{ kind: "scrim", alpha: 0.44 }],
+    ornaments: [{ kind: "shortrule", color: "$accent", width: 1, length: 1.15 }],
+    motion: { ...baseMotion, plate: "fade", text: "drift", ease: "quint", sweep: "none", sweepDefault: false, quiet: true },
+    vertical: {
+      padX: 0.22,
+      padY: 0.36,
+      gap: 0.66,
+      tag: "column",
+      en: "column",
+      plate: [{ kind: "scrim", alpha: 0.56 }],
+      ornaments: [{ kind: "shortrule", color: "$accent", width: 1, length: 1.15 }],
+    },
+  },
+  {
+    id: "timecode",
+    category: "news",
+    label: "地点时间码",
+    caption: "细竖线 · 等宽地点码 · 田野纪实",
+    tagHint: { label: "地点 / 时间码", placeholder: "西安 · 2026  TC 00:14:22" },
+    palette: { name: "#F5F2EC", title: "#F5F2EC", accent: "#8FA6B5", band: "rgba(8,11,14,0.45)" },
+    fonts: { name: "sans", title: "sans" },
+    type: {
+      ...baseType,
+      name: 50,
+      title: 21,
+      en: 12,
+      nameWeight: 500,
+      titleWeight: 400,
+      nameTracking: 0.18,
+      titleTracking: 0.12,
+      enTracking: 0.28,
+      enFont: "mono",
+      enWeight: 400,
+      enFill: "$accent",
+      tagFill: "$accent",
+      tagFont: "mono",
+      titleAlpha: 0.9,
+      shadow: 0.66,
+    },
+    layout: { kind: "stack", padX: 0.44, padY: 0.18, gap: 0.46, tail: 0, en: "inline", tag: "below", titleLineHeight: 1.56 },
+    plate: [{ kind: "scrim", alpha: 0.48 }],
+    ornaments: [{ kind: "vline", color: "$accent", width: 1.5, inset: 4 }],
+    motion: { ...baseMotion, plate: "fade", text: "fade", ease: "quint", sweep: "none", sweepDefault: false, quiet: true },
+    vertical: {
+      padX: 0.4,
+      padY: 0.36,
+      gap: 0.56,
+      tag: "column",
+      en: "column",
+      plate: [{ kind: "scrim", alpha: 0.56 }],
+      ornaments: [{ kind: "vline", color: "$accent", width: 1.5, inset: 6 }],
+    },
+  },
+  {
+    id: "dossier",
+    category: "business",
+    label: "人物档案卡",
+    caption: "淡细网格框 · 档案眉标 · 博物纪实",
+    tagHint: { label: "档案编号 / 机构", placeholder: "NO.042 · 陕西历史博物馆" },
+    palette: { name: "#F5F2EC", title: "#F5F2EC", accent: "#9FAEA0", band: "rgba(10,12,11,0.46)" },
+    fonts: { name: "serif", title: "sans" },
+    type: {
+      ...baseType,
+      name: 50,
+      title: 21,
+      en: 12,
+      nameWeight: 500,
+      titleWeight: 400,
+      nameTracking: 0.22,
+      titleTracking: 0.12,
+      enTracking: 0.3,
+      enFont: "mono",
+      enWeight: 400,
+      enFill: "$accent",
+      tagFill: "$accent",
+      tagFont: "mono",
+      titleAlpha: 0.9,
+      shadow: 0.62,
+    },
+    layout: { kind: "stack", padX: 0.56, padY: 0.66, gap: 0.46, tail: 0, en: "below", tag: "below", minWidth: 7.6, titleLineHeight: 1.54 },
+    plate: [{ kind: "scrim", alpha: 0.52 }],
+    ornaments: [{ kind: "archive", color: "$accent", width: 1, label: "人物 SUBJECT", code: "ARC·01" }],
+    motion: { ...baseMotion, plate: "fade", text: "fade", ease: "quint", sweep: "none", sweepDefault: false, quiet: true },
+    vertical: {
+      padX: 0.52,
+      padY: 0.72,
+      gap: 0.58,
+      tag: "column",
+      en: "column",
+      plate: [{ kind: "scrim", alpha: 0.60 }],
+      ornaments: [{ kind: "archive", color: "$accent", width: 1, label: "SUBJECT", code: "01" }],
+    },
+  },
+  {
+    id: "filmedge",
+    category: "creative",
+    label: "胶片片边",
+    caption: "35mm 齿孔线 · 帧号微标 · 低对比",
+    tagHint: { label: "卷号 / 机构", placeholder: "ROLL 04 · 独立纪录片" },
+    palette: { name: "#F5F2EC", title: "#F5F2EC", accent: "#BFA98E", band: "rgba(10,10,9,0.45)" },
+    fonts: { name: "sans", title: "serif" },
+    type: {
+      ...baseType,
+      name: 50,
+      title: 21,
+      en: 12,
+      nameWeight: 500,
+      titleWeight: 400,
+      nameTracking: 0.26,
+      titleTracking: 0.16,
+      enTracking: 0.34,
+      enFont: "mono",
+      enWeight: 400,
+      enFill: "$accent",
+      tagFill: "$accent",
+      tagFont: "mono",
+      titleAlpha: 0.9,
+      shadow: 0.66,
+    },
+    layout: { kind: "stack", padX: 0.24, padY: 0.6, gap: 0.48, tail: 0, en: "inline", tag: "below", minWidth: 6.8, titleLineHeight: 1.56 },
+    plate: [{ kind: "scrim", alpha: 0.44 }],
+    ornaments: [{ kind: "sprockets", color: "$accent", frameCode: "35MM · 24A" }],
+    motion: { ...baseMotion, plate: "fade", text: "fade", ease: "quint", sweep: "none", sweepDefault: false, quiet: true },
+    vertical: {
+      padX: 0.6,
+      padY: 0.42,
+      gap: 0.56,
+      tag: "column",
+      en: "column",
+      plate: [{ kind: "scrim", alpha: 0.56 }],
+      ornaments: [{ kind: "sprockets", color: "$accent", frameCode: "24A" }],
     },
   },
 ];
