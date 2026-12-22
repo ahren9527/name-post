@@ -53,6 +53,10 @@ export type PremiumStyle = Extract<
   | "metal"
   | "serial"
   | "scroll"
+  | "bronze"
+  | "broadsheet"
+  | "splitflap"
+  | "typewriter"
 >;
 
 /** Gallery sub-category inside the 旗舰 tab. */
@@ -166,7 +170,11 @@ export type Ornament =
   /** Blinking ◂◂◂◂ chevrons after the title block (科技蓝条). */
   | { kind: "chevrons"; color: ColorRef }
   /** Scroll rollers capping both ends of the plate (卷轴). */
-  | { kind: "rollers"; color: ColorRef; knob: ColorRef };
+  | { kind: "rollers"; color: ColorRef; knob: ColorRef }
+  /** Bronze-vessel cloud-thunder motif along the edges, expanding from center outward (青铜礼器). */
+  | { kind: "cloudthunder"; color: ColorRef; size: number; inset?: number }
+  /** Classic broadsheet thick+thin double rule (报纸铅字). */
+  | { kind: "doublerule"; at: "top" | "bottom" | "between" | "outer" | "inner"; color: ColorRef; thick: number; thin: number; gap: number; inset?: number };
 
 export type EnFont = "sans" | "serif" | "cond" | "script" | "mono";
 
@@ -230,7 +238,7 @@ export interface LayoutSpec {
 }
 
 export type PlateIn = "wipe" | "fade" | "rise" | "stamp" | "pop" | "flicker";
-export type TextIn = "rise" | "mask" | "fade" | "drift";
+export type TextIn = "rise" | "mask" | "fade" | "drift" | "flip" | "type";
 export type PremiumEase = "expo" | "quint" | "back";
 
 export interface MotionSpec {
@@ -1743,6 +1751,212 @@ export const TEMPLATES: TemplateSpec[] = [
         { kind: "seal", color: "$accent" },
         { kind: "rollers", color: "#5B3A21", knob: "#C9A24E" },
         { kind: "rule", at: "between", color: "$accent", width: 1, span: "text" },
+      ],
+    },
+  },
+  /* ------------------------------------------------------------ v4 set */
+  {
+    id: "bronze",
+    category: "ceremony",
+    label: "青铜礼器",
+    caption: "青铜绿底 · 云雷纹 · 鎏金宋体",
+    tagHint: { label: "机构 / 典藏", placeholder: "山西博物院" },
+    palette: { name: "#EFE3C2", title: "#D9CEB8", accent: "#C8A054", band: "rgba(17,46,42,0.96)" },
+    fonts: { name: "serif", title: "sans" },
+    type: {
+      ...baseType,
+      name: 60,
+      title: 25,
+      en: 14,
+      nameWeight: 700,
+      nameTracking: 0.16,
+      titleWeight: 400,
+      titleTracking: 0.12,
+      titleAlpha: 0.92,
+      enFont: "serif",
+      enWeight: 600,
+      enTracking: 0.24,
+      enFill: "$accent",
+      tagFill: "$accent",
+      shadow: 0.25,
+    },
+    layout: { kind: "stack", padX: 0.78, padY: 0.5, gap: 0.48, tail: 0, en: "inline", tag: "above", titleLineHeight: 1.5 },
+    plate: [
+      { kind: "rect", fill: { kind: "linear", stops: [[0, "#0B211E"], [0.35, "$band"], [1, "#0E2925"]] }, shadow: 0.36 },
+      { kind: "paper", strength: 0.14 },
+      { kind: "rect", fill: { kind: "linear", axis: "y", stops: [[0, "#F5E4B8", 0.08], [0.45, "#FFFFFF", 0], [1, "#000000", 0.22]] } },
+    ],
+    ornaments: [
+      { kind: "cloudthunder", color: "$gold", size: 10, inset: 7 },
+      { kind: "rule", at: "between", color: "$gold", width: 1.5, span: "text", cap: "diamond" },
+    ],
+    motion: { ...baseMotion, plate: "wipe", text: "rise", ease: "expo", sweep: "plate", sweepDefault: true },
+    vertical: {
+      padX: 0.68,
+      padY: 0.76,
+      gap: 0.48,
+      tag: "column",
+      plate: [
+        { kind: "rect", fill: { kind: "linear", axis: "y", stops: [[0, "#0B211E"], [0.35, "$band"], [1, "#0E2925"]] }, shadow: 0.36 },
+        { kind: "paper", strength: 0.14 },
+        { kind: "rect", fill: { kind: "linear", stops: [[0, "#F5E4B8", 0.08], [0.45, "#FFFFFF", 0], [1, "#000000", 0.22]] } },
+      ],
+      ornaments: [
+        { kind: "cloudthunder", color: "$gold", size: 10, inset: 7 },
+        { kind: "rule", at: "between", color: "$gold", width: 1.5, span: "text" },
+      ],
+    },
+  },
+  {
+    id: "broadsheet",
+    category: "news",
+    label: "报纸铅字",
+    caption: "米黄报纸条 · 铅字报头 · 复古双线",
+    tagHint: { label: "栏目 / 机构", placeholder: "深度专访 · 人物" },
+    palette: { name: "#1A1714", title: "#3B352E", accent: "#8C2D22", band: "rgba(240,232,214,0.97)" },
+    fonts: { name: "serif", title: "serif" },
+    type: {
+      ...baseType,
+      name: 60,
+      title: 25,
+      en: 13,
+      nameWeight: 700,
+      nameTracking: 0.08,
+      titleWeight: 500,
+      titleTracking: 0.1,
+      titleAlpha: 0.94,
+      enFont: "serif",
+      enWeight: 600,
+      enTracking: 0.18,
+      enFill: "$accent",
+      tagFill: "$accent",
+      shadow: 0,
+    },
+    layout: { kind: "stack", padX: 0.64, padY: 0.46, gap: 0.48, tail: 0, en: "inline", tag: "above", titleLineHeight: 1.48 },
+    plate: [
+      { kind: "rect", fill: { kind: "linear", axis: "y", stops: [[0, "#F4EDE0"], [0.5, "$band"], [1, "#E7DEC8"]] }, shadow: 0.34 },
+      { kind: "paper", strength: 0.22 },
+    ],
+    ornaments: [
+      { kind: "doublerule", at: "top", color: "#1F1B17", thick: 3.2, thin: 1, gap: 3, inset: 8 },
+      { kind: "doublerule", at: "between", color: "#2D2722", thick: 1.6, thin: 0.9, gap: 2.8 },
+      { kind: "doublerule", at: "bottom", color: "#1F1B17", thick: 1, thin: 2.6, gap: 3, inset: 8 },
+    ],
+    motion: { ...baseMotion, plate: "wipe", text: "mask", ease: "quint", sweep: "none", sweepDefault: false },
+    vertical: {
+      padX: 0.58,
+      padY: 0.58,
+      gap: 0.48,
+      tag: "column",
+      plate: [
+        { kind: "rect", fill: { kind: "linear", stops: [[0, "#F4EDE0"], [0.5, "$band"], [1, "#E7DEC8"]] }, shadow: 0.34 },
+        { kind: "paper", strength: 0.22 },
+      ],
+      ornaments: [
+        { kind: "doublerule", at: "outer", color: "#1F1B17", thick: 3.2, thin: 1, gap: 3, inset: 8 },
+        { kind: "doublerule", at: "between", color: "#2D2722", thick: 1.5, thin: 0.9, gap: 2.6 },
+        { kind: "doublerule", at: "inner", color: "#1F1B17", thick: 1, thin: 2.6, gap: 3, inset: 8 },
+      ],
+    },
+  },
+  {
+    id: "splitflap",
+    category: "creative",
+    label: "机场翻牌",
+    caption: "机械翻页牌 · 逐字翻转 · 炭黑暖白",
+    tagHint: { label: "航班 / 机构", placeholder: "GATE A12 · 航旅频道" },
+    palette: { name: "#F5F2EC", title: "#D8D3C8", accent: "#F0B429", band: "rgba(18,20,24,0.96)" },
+    fonts: { name: "sans", title: "sans" },
+    type: {
+      ...baseType,
+      name: 58,
+      title: 24,
+      en: 14,
+      nameWeight: 700,
+      nameTracking: 0.26,
+      titleWeight: 500,
+      titleTracking: 0.1,
+      titleAlpha: 0.92,
+      enFont: "mono",
+      enWeight: 600,
+      enTracking: 0.16,
+      enFill: "$accent",
+      tagFill: "$accent",
+      tagFont: "mono",
+      shadow: 0.15,
+    },
+    layout: { kind: "stack", padX: 0.58, padY: 0.46, gap: 0.54, tail: 0, en: "below", tag: "above", titleLineHeight: 1.48 },
+    plate: [
+      { kind: "rect", fill: { kind: "linear", axis: "y", stops: [[0, "#1C2027"], [0.45, "$band"], [1, "#0F1115"]] }, radius: 6, shadow: 0.38 },
+      { kind: "rect", fill: { kind: "linear", axis: "y", stops: [[0, "#F5F2EC", 0.08], [0.2, "#F5F2EC", 0], [1, "#000000", 0]] }, radius: 6 },
+    ],
+    ornaments: [
+      { kind: "rule", at: "top", color: "$accent", width: 3, span: "plate" },
+      { kind: "rule", at: "between", color: "rgba(245,242,236,0.16)", width: 1, span: "plate" },
+    ],
+    motion: { ...baseMotion, plate: "rise", text: "flip", ease: "quint", sweep: "none", sweepDefault: false },
+    vertical: {
+      padX: 0.54,
+      padY: 0.54,
+      gap: 0.5,
+      tag: "lead",
+      plate: [
+        { kind: "rect", fill: { kind: "linear", stops: [[0, "#1C2027"], [0.45, "$band"], [1, "#0F1115"]] }, radius: 6, shadow: 0.38 },
+        { kind: "rect", region: "lead", fill: { kind: "solid", color: "$accent", alpha: 0.18 }, radius: 4 },
+      ],
+      ornaments: [
+        { kind: "rule", at: "top", color: "$accent", width: 3, span: "plate" },
+        { kind: "rule", at: "between", color: "rgba(245,242,236,0.16)", width: 1, span: "text" },
+      ],
+    },
+  },
+  {
+    id: "typewriter",
+    category: "business",
+    label: "打字机光标",
+    caption: "逐字打出 · 闪烁光标 · 极简纪实",
+    tagHint: { label: "机构 / 栏目", placeholder: "FIELD INTERVIEW · 纪实" },
+    palette: { name: "#F5F2EC", title: "#D5D1C8", accent: "#E89B48", band: "rgba(18,20,23,0.88)" },
+    fonts: { name: "sans", title: "sans" },
+    type: {
+      ...baseType,
+      name: 58,
+      title: 24,
+      en: 14,
+      nameWeight: 600,
+      nameTracking: 0.08,
+      titleWeight: 400,
+      titleTracking: 0.1,
+      titleAlpha: 0.9,
+      enFont: "mono",
+      enWeight: 500,
+      enTracking: 0.16,
+      enFill: "$accent",
+      tagFill: "$accent",
+      tagFont: "mono",
+      shadow: 0.28,
+    },
+    layout: { kind: "stack", padX: 0.56, padY: 0.42, gap: 0.42, tail: 0.5, en: "inline", tag: "above", titleLineHeight: 1.48 },
+    plate: [
+      { kind: "rect", fill: { kind: "linear", stops: [[0, "$band"], [1, "$band", 0.92]] }, radius: 4, shadow: 0.28 },
+    ],
+    ornaments: [
+      { kind: "edge", color: "$accent", width: 3 },
+      { kind: "rule", at: "between", color: "rgba(245,242,236,0.18)", width: 1, span: "text" },
+    ],
+    motion: { ...baseMotion, plate: "fade", text: "type", ease: "quint", sweep: "none", sweepDefault: false },
+    vertical: {
+      padX: 0.48,
+      padY: 0.52,
+      gap: 0.44,
+      tag: "lead",
+      plate: [
+        { kind: "rect", fill: { kind: "solid", color: "$band" }, radius: 4, shadow: 0.28 },
+        { kind: "rect", region: "lead", fill: { kind: "solid", color: "$accent", alpha: 0.14 }, radius: 3 },
+      ],
+      ornaments: [
+        { kind: "rule", at: "outer", color: "$accent", width: 3, span: "plate" },
+        { kind: "rule", at: "between", color: "rgba(245,242,236,0.18)", width: 1, span: "text" },
       ],
     },
   },
