@@ -61,7 +61,11 @@ export type NameplateStyle =
   | "flare"
   | "metal"
   | "serial"
-  | "scroll";
+  | "scroll"
+  | "bronze"
+  | "broadsheet"
+  | "splitflap"
+  | "typewriter";
 export type LayoutMode = "stack" | "sequence";
 export type Side = "left" | "right";
 export type Orient = "horizontal" | "vertical";
@@ -196,6 +200,10 @@ export const STYLE_META: Record<
   metal: { label: "金属拉丝", caption: "银色拉丝金属条 · 斜光扫过" },
   serial: { label: "编号极简", caption: "大号编号 · 细线 · 系列访谈" },
   scroll: { label: "卷轴", caption: "宣纸卷轴 · 木轴展开 · 朱印" },
+  bronze: { label: "青铜礼器", caption: "青铜绿底 · 云雷纹 · 鎏金宋体" },
+  broadsheet: { label: "报纸铅字", caption: "米黄报纸条 · 铅字报头 · 复古双线" },
+  splitflap: { label: "机场翻牌", caption: "机械翻页牌 · 逐字翻转 · 炭黑暖白" },
+  typewriter: { label: "打字机光标", caption: "逐字打出 · 闪烁光标 · 极简纪实" },
 };
 
 export function isColumnStyle(orient: Orient) {
